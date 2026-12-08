@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Летай</title>
+<meta name="theme-color" content="#2f5d1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Летай">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  html,body{margin:0;height:100%;background:#f4f6f2;font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif;color:#18210f}
+  #app{position:fixed;left:0;right:0;bottom:0;top:env(safe-area-inset-top);width:100%;height:calc(100% - env(safe-area-inset-top));border:0;display:block;background:#f4f6f2}
+  #load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#f4f6f2;z-index:2;transition:opacity .3s}
+  #load img{width:76px;height:76px;border-radius:18px;box-shadow:0 6px 24px rgba(24,33,15,.15)}
+  #load span{font-weight:600;color:#6b7563}
+  .box{max-width:420px;margin:12vh auto 0;padding:24px;text-align:center;line-height:1.5}
+  .box img{width:76px;height:76px;border-radius:18px}
+  #tip{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#18210f;color:#fff;border-radius:16px;padding:14px 44px 14px 16px;font-size:14px;line-height:1.45;z-index:3;box-shadow:0 8px 30px rgba(0,0,0,.25);display:none}
+  #tip b{font-weight:700}
+  #tip button{position:absolute;right:8px;top:8px;border:0;background:none;color:#fff;font-size:22px;width:32px;height:32px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="load"><img src="apple-touch-icon.png" alt=""><span>Летай загружается…</span></div>
+<div id="tip" role="status"><button type="button" aria-label="Закрыть" id="tipX">×</button><div id="tipT"></div></div>
+<script>
+(function(){
+  var EXEC='https://script.google.com/macros/s/AKfycbxDl7KTsxq67kNRSUQdz5Q5TEjjwXDTLf--rCheCwkQp0BmJfcfZ-It6fIdesaDBBA6Pw/exec';
+  var q=new URLSearchParams(location.search), ls={get:function(k){try{return localStorage.getItem('letay_'+k)||'';}catch(e){return '';}},set:function(k,v){try{localStorage.setItem('letay_'+k,v);}catch(e){}}};
+  // Ключ берём из ссылки и запоминаем: иконка на экране «Домой» потом откроется уже с ним
+  var k=(q.get('k')||'').replace(/[^a-zA-Z0-9]/g,''), p=q.get('p')||'';
+  if(k){ ls.set('k',k); ls.set('p',p); } else { k=ls.get('k'); p=ls.get('p'); }
+  var load=document.getElementById('load');
+  if(!k){
+    load.style.display='none';
+    document.body.insertAdjacentHTML('beforeend','<div class="box"><img src="apple-touch-icon.png" alt=""><h2>Летай</h2><p>Откройте свою персональную ссылку на дашборд — её выдаёт управляющая компания. После этого страницу можно добавить на экран «Домой».</p></div>');
+    return;
+  }
+  var f=document.createElement('iframe');
+  f.id='app'; f.title='Летай'; f.setAttribute('allow','clipboard-write; clipboard-read; microphone');
+  f.src=EXEC+'?k='+encodeURIComponent(k)+(p?'&p='+encodeURIComponent(p):'');
+  f.onload=function(){ load.style.opacity='0'; setTimeout(function(){ load.style.display='none'; },300); };
+  document.body.appendChild(f);
+  setTimeout(function(){ load.style.display='none'; },15000);
+
+  // Подсказка «добавьте на экран Домой» — только в браузере, не в установленном приложении
+  var standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  if(!standalone&&!ls.get('tipDone')){
+    var ua=navigator.userAgent, ios=/iPhone|iPad|iPod/.test(ua), t='';
+    if(ios) t='Чтобы открывать как приложение: нажмите <b>«Поделиться»</b> внизу экрана → <b>«На экран „Домой“»</b>.';
+    else if(/Android/.test(ua)) t='Чтобы открывать как приложение: меню <b>⋮</b> вверху справа → <b>«Добавить на главный экран»</b>.';
+    if(t){ var tip=document.getElementById('tip'); document.getElementById('tipT').innerHTML=t; setTimeout(function(){ tip.style.display='block'; },2500);
+      document.getElementById('tipX').onclick=function(){ tip.style.display='none'; ls.set('tipDone','1'); }; }
+  }
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
+})();
+</script>
+</body>
+</html>
