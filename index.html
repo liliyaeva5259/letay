@@ -36,6 +36,20 @@
   var k=(q.get('k')||'').replace(/[^a-zA-Z0-9]/g,''), p=q.get('p')||'';
   if(k){ ls.set('k',k); ls.set('p',p); } else { k=ls.get('k'); p=ls.get('p'); }
   var load=document.getElementById('load');
+  var url=k?EXEC+'?k='+encodeURIComponent(k)+(p?'&p='+encodeURIComponent(p):''):'';
+  var standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  var ua=navigator.userAgent, ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  // Safari и все браузеры на iPhone не пускают дашборд Google внутрь чужой страницы (ошибка 401) — открываем его напрямую
+  var webkitOnly=ios||(/Safari/.test(ua)&&!/Chrome|Chromium|CriOS|Edg|Android|Firefox/.test(ua));
+  if(k&&webkitOnly){
+    if(standalone){ location.replace(url); return; }
+    load.style.display='none';
+    document.body.insertAdjacentHTML('beforeend','<div class="box"><img src="apple-touch-icon.png" alt=""><h2 style="margin:14px 0 6px">Летай</h2>'+
+      '<p style="color:#6b7563;margin:0 0 18px">'+(p==='mk'?'Маркетолог':'Дашборд сети')+'</p>'+
+      '<a href="'+url+'" style="display:block;background:#2f5d1f;color:#fff;text-decoration:none;font-weight:700;font-size:17px;padding:15px;border-radius:14px">Открыть</a>'+
+      '<div style="margin-top:22px;text-align:left;background:#fff;border-radius:14px;padding:14px 16px;font-size:15px;line-height:1.5">📲 <b>Чтобы была иконка на телефоне:</b><br>нажмите <b>«Поделиться»</b> внизу экрана (квадрат со стрелкой) → <b>«На экран „Домой“»</b> → «Добавить». Потом открывайте «Летай» с иконки.</div></div>');
+    return;
+  }
   if(!k){
     load.style.display='none';
     document.body.insertAdjacentHTML('beforeend','<div class="box"><img src="apple-touch-icon.png" alt=""><h2>Летай</h2><p>Откройте свою персональную ссылку на дашборд — её выдаёт управляющая компания. После этого страницу можно добавить на экран «Домой».</p></div>');
