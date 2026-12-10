@@ -30,7 +30,7 @@
 <div id="tip" role="status"><button type="button" aria-label="Закрыть" id="tipX">×</button><div id="tipT"></div></div>
 <script>
 (function(){
-  var EXEC='https://script.google.com/macros/s/AKfycbxDl7KTsxq67kNRSUQdz5Q5TEjjwXDTLf--rCheCwkQp0BmJfcfZ-It6fIdesaDBBA6Pw/exec';
+  var EXEC='https://script.google.com/macros/s/AKfycbwcrGMWk9his-gkn02JmGayqOWgJlASa3ixjEnAkhZMkCy1TT6D_Rh0eu7LDWij5QvfEQ/exec';
   var q=new URLSearchParams(location.search), ls={get:function(k){try{return localStorage.getItem('letay_'+k)||'';}catch(e){return '';}},set:function(k,v){try{localStorage.setItem('letay_'+k,v);}catch(e){}}};
   // Ключ берём из ссылки и запоминаем: иконка на экране «Домой» потом откроется уже с ним
   var k=(q.get('k')||'').replace(/[^a-zA-Z0-9]/g,''), p=q.get('p')||'';
