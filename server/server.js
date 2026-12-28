@@ -291,7 +291,7 @@ const routes = {
   }
 };
 
-const STATIC = { '/': 'index.html', '/setup': 'setup.html', '/manifest.webmanifest': 'manifest.webmanifest', '/icon.svg': 'icon.svg' };
+const STATIC = { '/': 'index.html', '/app': 'app.html', '/setup': 'setup.html', '/manifest.webmanifest': 'manifest.webmanifest', '/icon.svg': 'icon.svg' };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 
 http.createServer(async (req, res) => {
@@ -306,7 +306,7 @@ http.createServer(async (req, res) => {
     const f = STATIC[url.pathname];
     if (req.method === 'GET' && f) {
       if (f === 'setup.html' && ready()) { res.writeHead(302, { location: '/' }); return res.end(); }
-      if (f === 'index.html' && !ready()) { res.writeHead(302, { location: '/setup' }); return res.end(); }
+      if ((f === 'index.html' || f === 'app.html') && !ready()) { res.writeHead(302, { location: '/setup' }); return res.end(); }
       const p = path.join(ROOT, 'public', f);
       res.writeHead(200, { 'content-type': TYPES[path.extname(f)], 'cache-control': f.endsWith('.html') ? 'no-cache' : 'max-age=86400',
         'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });

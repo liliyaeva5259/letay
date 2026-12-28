@@ -14,7 +14,7 @@ echo "Node $(node -v)"
 
 id letay >/dev/null 2>&1 || useradd --system --home "$DIR" --shell /usr/sbin/nologin letay
 mkdir -p "$DIR/public" "$DIR/data"
-for f in server.js public/index.html public/setup.html public/manifest.webmanifest public/icon.svg; do
+for f in server.js public/index.html public/app.html public/setup.html public/manifest.webmanifest public/icon.svg; do
   curl -fsSL "$BASE/$f?$(date +%s)" -o "$DIR/$f.new" && mv "$DIR/$f.new" "$DIR/$f"
 done
 chown -R letay:letay "$DIR"; chmod 700 "$DIR/data"
