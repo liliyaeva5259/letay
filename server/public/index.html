@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Летай</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fafcef">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Летай">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon.svg">
+<style>
+:root{--g:#0b4d2a;--l:#e4f884;--c:#fafcef;--ink:#12301f;--m:#4f6456;--b:#dfe6d0;--soft:#eef5e6;--err:#a03c1d}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--c);color:var(--ink);font:500 16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+h1,h2,h3,p{margin:0}h1{font-size:28px;line-height:1.1;font-weight:800;letter-spacing:-.02em}h3{font-size:16px;font-weight:800;line-height:1.3}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;text-align:inherit;padding:0}
+a{color:var(--g);font-weight:700}:focus-visible{outline:3px solid #ccb36b;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#app{flex:1;min-height:0;display:flex;flex-direction:column;max-width:560px;width:100%;margin:0 auto}
+.hd{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;font-size:14px;color:var(--m)}.hd span{flex:1}.hd button{min-height:40px;font-weight:800;color:var(--g)}
+.scr{flex:1;overflow-y:auto;padding:8px 16px 28px;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch}.scr>*{flex:none}
+.nv{display:flex;background:#fff;border-top:1px solid var(--b);padding:6px 6px calc(env(safe-area-inset-bottom) + 6px)}.nv button{flex:1;min-height:50px;border-radius:14px;text-align:center;font-weight:800;font-size:14px;color:var(--m)}.nv [aria-current=true]{background:var(--l);color:var(--g)}
+.tb{display:flex;gap:4px;background:#e9efdb;border-radius:15px;padding:4px}.tb button{flex:1;min-height:44px;border-radius:12px;text-align:center;font-weight:800;color:var(--g)}.tb [aria-pressed=true]{background:#fff}
+.ch{display:flex;flex-wrap:wrap;gap:8px}.ch button{min-height:44px;padding:0 12px;border-radius:13px;border:1.5px solid var(--g);font-weight:700;color:var(--g);font-size:14px}.ch [aria-pressed=true]{background:var(--g);color:var(--l)}
+.mut{color:var(--m)}.sm{font-size:14px}.er{color:var(--err);font-weight:700}
+.card{background:#fff;border:1px solid var(--b);border-radius:20px;padding:14px 16px;display:grid;gap:8px}.card.l{background:var(--l);border-color:var(--l);color:var(--g)}
+.bar{height:10px;border-radius:10px;background:#c9dc66;overflow:hidden}.bar i{display:block;height:100%;background:var(--g)}
+.btn{min-height:50px;padding:8px 16px;border-radius:15px;background:var(--g);color:var(--l);font-weight:800;text-align:center;width:100%}.btn.o{background:none;border:1.5px solid var(--g);color:var(--g)}.btn:disabled{opacity:.5}
+.in{width:100%;min-height:50px;border-radius:14px;border:1px solid #b9c6ae;padding:10px 14px;background:#fff;font-size:16px}
+.st{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%}
+.num{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:#e9efdb;color:var(--g)}.num.done{background:var(--g);color:var(--l)}.num.now{background:var(--l);box-shadow:0 0 0 2px var(--g) inset}
+.cnt{font-size:13px;font-weight:800;color:var(--m);white-space:nowrap}.why{font-size:14px;color:var(--m);padding-left:52px}.tps{display:grid;padding-left:52px}
+.tp{display:flex;gap:10px;align-items:center;min-height:46px;border-top:1px solid var(--b);font-weight:700;width:100%}
+.tp i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #b9c6ae;font-style:normal;font-size:13px;display:grid;place-items:center}.tp.rd i{background:var(--g);border-color:var(--g);color:var(--l)}
+.tp small{margin-left:auto;font-weight:500;font-size:13px;color:var(--m);white-space:nowrap}
+.back{min-height:44px;font-weight:800;color:var(--g);align-self:flex-start}
+.post{background:#fff;border:1px solid var(--b);border-radius:18px;padding:14px 16px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px}
+.post .f{display:inline-flex;gap:6px;margin:4px 0;padding:6px 10px;border-radius:10px;background:var(--soft);font-size:14px;white-space:normal}.post .tg{display:block;margin-top:8px;font-size:13px}
+.hit{font-size:14px;color:var(--m);display:block}mark{background:var(--l);color:inherit;border-radius:3px}
+.msg{max-width:90%;background:var(--l);border-radius:14px;padding:9px 13px;justify-self:end;white-space:pre-wrap}
+.ans{background:#fff;border:1px solid var(--b);border-radius:18px;padding:12px 14px;display:grid;gap:8px}.ans ul{margin:0;padding-left:20px;display:grid;gap:4px}.ans.err{color:var(--err)}
+.src{border-top:1px dashed var(--b);padding-top:8px;font-size:14px;color:var(--m)}.src a{display:block;padding:4px 0}
+.row{display:flex;gap:8px}.row .btn{flex:1}.mic{flex:0 0 56px!important;width:56px}.mic.on{background:var(--err);color:#fff;border-color:var(--err)}
+.ls>*+*{border-top:1px solid var(--b)}.ls .r{display:flex;gap:10px;align-items:center;min-height:56px;padding:6px 0}.ls .r span{flex:1}.ls small{display:block;color:var(--m);font-size:13px}
+</style></head><body><div id="app"><div class="scr"><p class="mut">Загрузка…</p></div></div>
+<script>{
+const $=i=>document.getElementById(i),APP=$('app');
+const E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const pl=(n,a,b,c)=>{const x=n%100,y=n%10;return x>10&&x<15?c:y===1?a:y>1&&y<5?b:c};
+const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+async function api(p,body){const r=await fetch(p,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{});let d={};try{d=await r.json()}catch(e){}
+if(r.status===401&&!p.startsWith('/api/login')){U=null;view='login';draw();throw new Error('login')}if(!r.ok)throw new Error(d.error||'Нет связи с сервером');return d}
+const RN={owner:'Владелец',manager:'Менеджер',trainer:'Тренер'};
+const HELLO={owner:'Путь открытия студии: от роли предпринимателя до дня открытия. Читай по порядку — каждый этап опирается на предыдущий.',manager:'Всё, что нужно менеджеру: от знакомства с «Летай» до продаж и работы с клиентками.',trainer:'Всё, что нужно тренеру: студия, тренировки, общение с клиентками и дополнительный доход.'};
+const ASKX={owner:['Как выбрать локацию?','Как перейти на патент?','Что подготовить к открытию?'],manager:['Что ответить на «дорого»?','Как записать на пробное?','Что делать после пробного?'],trainer:['Как провести первую пробную?','Как оформить замену?','Как зарабатывать больше?']};
+let U=null,view='boot',L={step:'phone',phone:'',err:'',busy:0},tab='kb',K={},kbRole=null,V={sub:'learn',v:'home',b:0,t:0,q:'',open:{}},chat={},busyAsk=0,T=null,Tf={role:'manager',err:''},jump=0;
+const R=()=>{const k='lt-read-'+kbRole;return ls(k)||{}},setR=o=>ls('lt-read-'+kbRole,o);
+const blocks=()=>K[kbRole]||[];
+const flat=()=>blocks().flatMap((b,bi)=>b.tp.map((t,ti)=>({b:bi,t:ti,tp:t})));
+const kk=(b,t)=>b+'.'+t,nextUnread=()=>{const r=R();return flat().find(x=>!r[kk(x.b,x.t)])};
+const fmt=s=>E(s).replace(/\[Файл: ([^\]]+)\]/g,(m,f)=>`<span class="f">📎 ${/\.(mp4|mov)/i.test(f)?'Видео':'Файл'}: ${f}</span>`).replace(/(https?:\/\/[^\s<]+?)([.,;)]*)(?=\s|<|$)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>$2');
+const kin=s=>E(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(https?:\/\/[^\s<]+?)([.,;)]*)(?=\s|<|$)/g,'<a href="$1" target="_blank" rel="noopener">ссылка</a>$2');
+const md=t=>{let o='',l=0;for(const ln of String(t).split('\n')){const m=ln.match(/^\s*(?:[-•*]|\d+[.)])\s+(.*)/);if(m){if(!l){l=1;o+='<ul>'}o+='<li>'+kin(m[1])+'</li>'}else{if(l){o+='</ul>';l=0}if(ln.trim())o+='<p>'+kin(ln.replace(/^#+\s*/,''))+'</p>'}}return o+(l?'</ul>':'')};
+
+function login(){const s=L.step;let h=`<div class="scr"><div style="height:8vh"></div><h1 style="color:var(--g);font-size:40px">Летай</h1><p class="mut">Приложение для владельцев, менеджеров и тренеров. Кто вы, приложение поймёт по номеру.</p>`;
+if(s==='phone')h+=`<input class="in" id="ph" type="tel" inputmode="tel" autocomplete="tel" placeholder="Номер телефона" value="${E(L.phone)}"><button class="btn" data-a="start" ${L.busy?'disabled':''}>Получить код</button>`;
+if(s==='bot')h+=`<div class="card l"><h3>Подключите Telegram — один раз</h3><p>Коды для входа приходят от нашего бота. Откройте его, нажмите «Старт» и отправьте свой номер кнопкой.</p><a class="btn" style="display:block;text-decoration:none;padding-top:13px" href="https://t.me/${E(L.bot)}?start=login" target="_blank" rel="noopener">Открыть @${E(L.bot)}</a></div><button class="btn o" data-a="start" ${L.busy?'disabled':''}>Я отправила номер — получить код</button><button class="back" data-a="lback">← Другой номер</button>`;
+if(s==='code')h+=`<p>Код отправлен в Telegram от @letay_vhod_bot.</p><input class="in" id="cd" inputmode="numeric" autocomplete="one-time-code" placeholder="Код из 6 цифр"><button class="btn" data-a="verify" ${L.busy?'disabled':''}>Войти</button><button class="back" data-a="lback">← Другой номер</button>`;
+return h+(L.err?`<p class="er" role="alert">${E(L.err)}</p>`:'')+'</div>'}
+
+function kbHome(){const F=flat(),r=R(),done=F.filter(x=>r[kk(x.b,x.t)]).length,nx=nextUnread(),cur=nx?nx.b:-1,B=blocks();
+let h=`<div class="tb"><button data-a="sub:learn" aria-pressed="true">Обучение</button><button data-a="sub:ask" aria-pressed="false">Спросить</button></div>`+roleChips()+`<h1>База знаний</h1><p class="mut">${HELLO[kbRole]}</p>`;
+if(!F.length)return h+'<p class="mut">Материалы загружаются…</p>';
+h+=`<div class="card l"><div class="st" style="grid-template-columns:minmax(0,1fr) auto"><h3>Пройдено ${done} из ${F.length} ${pl(F.length,'темы','тем','тем')}</h3><b>${Math.round(done/F.length*100)}%</b></div><div class="bar"><i style="width:${done/F.length*100}%"></i></div>${nx?`<p class="sm">Дальше: этап ${nx.b+1}, «${E(nx.tp.n)}»</p><button class="btn" data-a="go:${nx.b}:${nx.t}">${done?'Продолжить':'Начать с первого этапа'}</button>`:'<p>Всё прочитано. Возвращайся к темам, когда нужно освежить.</p>'}</div>`;
+h+=`<input class="in" id="q" type="search" placeholder="Найти в материалах" value="${E(V.q)}">`;
+if(V.q.trim().length>1)return h+search();
+return h+B.map((b,bi)=>{const n=b.tp.filter((t,ti)=>r[kk(bi,ti)]).length,all=n===b.tp.length,op=V.open[kbRole+bi]??(bi===cur);
+return`<div class="card"><button class="st" data-a="open:${bi}" aria-expanded="${op}"><span class="num ${all?'done':bi===cur?'now':''}">${all?'✓':bi+1}</span><h3>${E(b.t)}</h3><span class="cnt">${n}/${b.tp.length}</span></button>${op?`<p class="why">${E(b.w)}</p><div class="tps">${b.tp.map((t,ti)=>`<button class="tp ${r[kk(bi,ti)]?'rd':''}" data-a="go:${bi}:${ti}"><i>${r[kk(bi,ti)]?'✓':''}</i><span>${E(t.n)}</span><small>${t.p.length} ${pl(t.p.length,'пост','поста','постов')}</small></button>`).join('')}</div>`:''}</div>`}).join('')+`<p class="sm mut">Видео и файлы открываются по ссылке «в Telegram», если вы участник группы.</p>`}
+function search(){const q=V.q.trim().toLowerCase(),out=[];flat().forEach(x=>{const p=x.tp.p.find(p=>p[0].toLowerCase().includes(q));if(x.tp.n.toLowerCase().includes(q)||p)out.push([x,p])});
+if(!out.length)return`<div class="card"><p>В материалах этого нет. Попробуйте другое слово или спросите во вкладке «Спросить».</p></div>`;
+return out.slice(0,30).map(([x,p])=>{let sn='';if(p){const s=p[0],i=s.toLowerCase().indexOf(q),a=Math.max(0,i-60);sn=(a?'…':'')+E(s.slice(a,i))+'<mark>'+E(s.slice(i,i+q.length))+'</mark>'+E(s.slice(i+q.length,i+q.length+90))+'…'}
+return`<button class="card" data-a="go:${x.b}:${x.t}"><span class="hit">Этап ${x.b+1} · ${E(blocks()[x.b].t)}</span><h3>${E(x.tp.n)}</h3>${sn?`<span class="hit">${sn}</span>`:''}</button>`}).join('')}
+function kbTopic(){const b=blocks()[V.b],t=b.tp[V.t],F=flat(),i=F.findIndex(x=>x.b===V.b&&x.t===V.t),nx=F[i+1],isR=R()[kk(V.b,V.t)];
+return`<button class="back" data-a="khome">← Все этапы</button><p class="sm mut">Этап ${V.b+1} из ${blocks().length} · ${E(b.t)} · тема ${V.t+1} из ${b.tp.length}</p><h1>${E(t.n)}</h1>`+t.p.map(p=>`<div class="post">${fmt(p[0].trim())}<a class="tg" href="${E(p[1])}" target="_blank" rel="noopener">Открыть в Telegram</a></div>`).join('')+
+`<button class="btn" data-a="done:${nx?nx.b+':'+nx.t:''}">${isR?(nx?'Дальше: '+E(nx.tp.n):'К списку этапов'):(nx?'Прочитано, дальше →':'Прочитано')}</button>${isR?'<button class="btn o" data-a="unread">Отметить непрочитанным</button>':''}`}
+function roleChips(){return U.role==='admin'?`<div class="ch">${Object.keys(RN).map(r=>`<button data-a="krole:${r}" aria-pressed="${r===kbRole}">${RN[r]}</button>`).join('')}</div>`:''}
+function askView(){const h=chat[kbRole]||(chat[kbRole]=ls('lt-chat-'+kbRole)||[]);
+return`<div class="tb"><button data-a="sub:learn" aria-pressed="false">Обучение</button><button data-a="sub:ask" aria-pressed="true">Спросить</button></div>`+roleChips()+`<h1>Спросить</h1><p class="mut">Напишите или надиктуйте вопрос своими словами — ответ только по материалам «Летай».</p>${h.length?'':`<div class="ch">${ASKX[kbRole].map((x,i)=>`<button data-a="ex:${i}">${E(x)}</button>`).join('')}</div>`}`+
+h.map(m=>m.me?`<p class="msg">${E(m.t)}</p>`:`<div class="ans ${m.err?'err':''}">${md(m.t)}${m.s&&m.s.length?`<div class="src">Откуда ответ:${m.s.map(s=>`<a href="${E(s.link)}" target="_blank" rel="noopener">📎 ${E(s.topic)}</a>`).join('')}</div>`:''}</div>`).join('')+
+(busyAsk?'<p class="mut">Ищу в базе знаний… обычно 15–30 секунд</p>':'')+`<input class="in" id="aq" placeholder="Ваш вопрос" enterkeyhint="send"><div class="row"><button class="btn" data-a="send" ${busyAsk?'disabled':''}>${busyAsk?'Жду ответ…':'Спросить'}</button><button class="btn o mic" id="mic" data-a="mic" aria-label="Надиктовать">🎤</button></div>${h.length&&!busyAsk?'<button class="back" data-a="newq">Новый вопрос</button>':''}`}
+function teamView(){if(!T)return'<p class="mut">Загрузка…</p>';const adm=U.role==='admin';
+return`<h1>Команда</h1><p class="mut">${adm?'Все люди сети. Человек входит по своему номеру, коды приходят в Telegram.':'Ваша студия: '+E(U.studio)+'. Добавьте менеджеров и тренеров — они войдут по своему номеру.'}</p><div class="card"><div class="ls">${T.list.sort((a,b)=>(a.studio+a.role).localeCompare(b.studio+b.role)).map(p=>`<div class="r"><span>${E(p.name)}${p.me?' (вы)':''}<small>${E(p.roleName)}${p.studio?' · '+E(p.studio):''} · ${p.tg?'Telegram подключён':'ещё не входил'}</small></span>${p.me?'':`<button class="sm" style="color:var(--err);font-weight:700;min-height:44px" data-a="rm:${p.phone}">Удалить</button>`}</div>`).join('')||'<p class="mut">Пока никого.</p>'}</div></div>
+<div class="card l"><h3>Добавить человека</h3><input class="in" id="tn" placeholder="Имя и фамилия"><input class="in" id="tp" type="tel" inputmode="tel" placeholder="Телефон"><div class="ch">${(adm?['owner','manager','trainer','admin']:['manager','trainer']).map(r=>`<button data-a="trole:${r}" aria-pressed="${Tf.role===r}">${{owner:'Владелец',manager:'Менеджер',trainer:'Тренер',admin:'УК'}[r]}</button>`).join('')}</div>${adm&&Tf.role!=='admin'?`<select class="in" id="ts"><option value="">Студия…</option>${T.studios.map(s=>`<option ${Tf.studio===s.name?'selected':''}>${E(s.name)}</option>`).join('')}<option value="+">+ Новая студия</option></select>${Tf.studio==='+'?`<input class="in" id="tsn" placeholder="Адрес новой студии"><div class="ch"><button data-a="tsys:fitbase" aria-pressed="${Tf.sys!=='yclients'}">Fitbase</button><button data-a="tsys:yclients" aria-pressed="${Tf.sys==='yclients'}">YClients</button></div>`:''}`:''}${Tf.err?`<p class="er">${E(Tf.err)}</p>`:''}<button class="btn" data-a="tadd">Добавить</button></div>`}
+
+function draw(){if(view==='login'){APP.innerHTML=login();return}if(!U)return;
+const nav=[['kb','База знаний']].concat(['admin','owner'].includes(U.role)?[['team','Команда']]:[]);
+const body=tab==='team'?teamView():V.sub==='ask'?askView():V.v==='topic'?kbTopic():kbHome();
+APP.innerHTML=`<div class="hd"><span>${E(U.name)} · ${E(U.roleName)}${U.studio?' · '+E(U.studio):''}</span><button data-a="logout">Выйти</button></div><div class="scr" id="scr">${body}</div>${nav.length>1?`<nav class="nv">${nav.map(n=>`<button data-a="tab:${n[0]}" aria-current="${tab===n[0]}">${n[1]}</button>`).join('')}</nav>`:''}`;
+const s=$('scr');if(jump===1)s.scrollTop=0;if(jump===2)s.scrollTop=s.scrollHeight;jump=0}
+
+async function loadKb(){if(K[kbRole])return;const d=await api('/api/kb?role='+kbRole);K[d.role]=d.blocks;draw()}
+async function loadTeam(){T=await api('/api/team');draw()}
+const A={
+async start(){const ph=($('ph')||{}).value;if(ph!==undefined)L.phone=ph;L.err='';L.busy=1;draw();try{const d=await api('/api/login/start',{phone:L.phone});if(d.needBot){L.step='bot';L.bot=d.bot}else L.step='code'}catch(e){L.err=e.message}L.busy=0;draw()},
+async verify(){L.err='';L.busy=1;const c=$('cd').value;draw();try{await api('/api/login/verify',{phone:L.phone,code:c});await boot();return}catch(e){L.err=e.message}L.busy=0;draw()},
+lback(){L={step:'phone',phone:L.phone,err:'',busy:0}},
+async logout(){try{await api('/api/logout',{})}catch(e){}U=null;view='login';L={step:'phone',phone:'',err:'',busy:0}},
+tab(t){tab=t;jump=1;if(t==='team')loadTeam()},sub(s){V.sub=s;V.v='home';jump=s==='ask'?2:1},
+krole(r){kbRole=r;V={sub:V.sub,v:'home',b:0,t:0,q:'',open:{}};jump=1;loadKb()},
+khome(){V.v='home';jump=1},open(b){const k=kbRole+b,cur=(nextUnread()||{b:-1}).b;V.open[k]=!(V.open[k]??(+b===cur))},
+go(b,t){V.v='topic';V.b=+b;V.t=+t;V.sub='learn';jump=1},
+done(b,t){const r=R();r[kk(V.b,V.t)]=1;setR(r);if(b!==undefined&&b!==''){V.b=+b;V.t=+t}else V.v='home';jump=1},
+unread(){const r=R();delete r[kk(V.b,V.t)];setR(r)},
+ex(i){$('aq').value=ASKX[kbRole][+i];A.send()},
+newq(){chat[kbRole]=[];ls('lt-chat-'+kbRole,[])},
+async send(){const q=($('aq').value||'').trim();if(!q||busyAsk)return;const role=kbRole,h=chat[role];h.push({me:1,t:q});busyAsk=1;jump=2;draw();
+try{const d=await api('/api/ask',{role,messages:h.filter(m=>!m.err).slice(-10).map(m=>({role:m.me?'user':'assistant',content:m.t}))});h.push({t:d.answer,s:d.sources})}catch(e){if(e.message!=='login')h.push({t:e.message,err:1})}
+busyAsk=0;ls('lt-chat-'+role,h.slice(-30));jump=2;draw()},
+mic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition,el=$('aq');if(!SR){el.focus();el.placeholder='Нажмите 🎤 на клавиатуре телефона';return}
+const r=new SR(),b=el.value.trim();r.lang='ru-RU';r.interimResults=true;$('mic').classList.add('on');r.onresult=e=>{let s='';for(const x of e.results)s+=x[0].transcript;const f=$('aq');if(f)f.value=(b?b+' ':'')+s};
+r.onend=r.onerror=()=>{const m=$('mic');if(m)m.classList.remove('on')};try{r.start()}catch(e){}},
+trole(r){Tf.role=r},tsys(s){Tf.sys=s},
+async tadd(){Tf.err='';const st=($('ts')||{}).value,b={name:$('tn').value,phone:$('tp').value,role:Tf.role,studio:st==='+'?($('tsn')||{}).value:st,sys:Tf.sys};
+try{await api('/api/team',b);Tf={role:Tf.role,err:''};await loadTeam()}catch(e){Tf.err=e.message;draw()}},
+async rm(ph){const p=T.list.find(x=>x.phone===ph);if(!p)return;if(!(await confirmBox('Удалить '+p.name+'? Человек больше не сможет войти.')))return;try{await api('/api/team/remove',{phone:ph});await loadTeam()}catch(e){Tf.err=e.message;draw()}}};
+function confirmBox(t){return new Promise(ok=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#0006;display:grid;place-items:center;padding:20px;z-index:9';d.innerHTML=`<div class="card" style="max-width:380px"><p>${E(t)}</p><div class="row"><button class="btn o" data-x="0">Отмена</button><button class="btn" data-x="1">Удалить</button></div></div>`;d.onclick=e=>{const x=e.target.dataset.x;if(x!==undefined){d.remove();ok(x==='1')}};document.body.appendChild(d)})}
+addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const[a,...r]=b.dataset.a.split(':');const p=A[a](...r);draw();if(p&&p.then)p.then(draw,()=>{})});
+addEventListener('change',e=>{if(e.target.id==='ts'){Tf.studio=e.target.value;draw()}});
+addEventListener('input',e=>{if(e.target.id==='q'){V.q=e.target.value;const pos=e.target.selectionStart;draw();const n=$('q');n.focus();n.setSelectionRange(pos,pos)}});
+addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.target.id;if(id==='ph')A.start().then(draw);if(id==='cd')A.verify();if(id==='aq')A.send()});
+async function boot(){try{const r=await fetch('/api/me');if(r.status===503){location.href='/setup';return}if(!r.ok){view='login';draw();return}U=await r.json();view='main';kbRole={admin:'owner',owner:'owner',manager:'manager',trainer:'trainer'}[U.role];draw();await loadKb()}catch(e){if(e.message!=='login'){APP.innerHTML='<div class="scr"><p class="er">Нет связи с сервером. Обновите страницу.</p></div>'}}}
+boot();
+}</script></body></html>
