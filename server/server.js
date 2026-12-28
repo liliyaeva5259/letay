@@ -13,6 +13,8 @@ const MODEL = 'claude-sonnet-5-5';
 const DAILY_LIMIT = 60;            // вопросов в день на человека
 const SESSION_DAYS = 90;
 const BOT_NAME = 'letay_vhod_bot';
+// Telegram и Claude из РФ недоступны: ходим через Google Apps Script «Летай · База знаний» (серверы Google за рубежом).
+const RELAY_URL = 'https://script.google.com/macros/s/AKfycbw9302XnAddZ7wyNWjHj0xZHMrhse581OmbPmhIfz4y6mpAoWIeYlwQA0VGVXp4JegGVg/exec';
 const ROLES = { admin: 'УК', owner: 'Владелец', manager: 'Менеджер', trainer: 'Тренер' };
 const KB_ROLE = { admin: 'owner', owner: 'owner', manager: 'manager', trainer: 'trainer' };
 
@@ -25,7 +27,8 @@ function store(n, v, secret) {
   fs.renameSync(tmp, file(n));
 }
 
-let config = load('config.json', {});          // { botToken, claudeKey }
+let config = load('config.json', {});          // { relay: true }
+function relayKey() { try { return fs.readFileSync(file('relay_key'), 'utf8').trim(); } catch (e) { const k = crypto.randomBytes(18).toString('base64url'); fs.writeFileSync(file('relay_key'), k, { mode: 0o600 }); return k; } }
 let people = load('people.json', {});          // phone10 -> { name, role, studio, added }
 let tg = load('telegram.json', {});            // phone10 -> chat_id
 let sessions = load('sessions.json', {});      // token -> { phone, exp }
@@ -40,18 +43,22 @@ if (!Object.keys(studios).length) {
   store('studios.json', studios);
 }
 
-const ready = () => !!(config.botToken && config.claudeKey && kb && Object.values(people).some(p => p.role === 'admin'));
+const ready = () => !!(config.relay && kb && Object.values(people).some(p => p.role === 'admin'));
 const norm = s => { const d = String(s || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; };
 const today = () => new Date().toISOString().slice(0, 10);
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
 // ---------- Telegram ----------
+async function relay(payload) {
+  const r = await fetch(RELAY_URL, { method: 'POST', redirect: 'follow', headers: { 'content-type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(Object.assign({ k: relayKey() }, payload)) });
+  const j = JSON.parse(await r.text());
+  if (j.error) throw new Error('relay: ' + j.error);
+  return j; // { status, body }
+}
 async function tgCall(method, body) {
-  if (!config.botToken) throw new Error('no bot token');
-  const r = await fetch(`https://api.telegram.org/bot${config.botToken}/${method}`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {})
-  });
-  const j = await r.json();
+  const r = await relay({ relay: 'tg', method, params: body || {} });
+  const j = JSON.parse(r.body);
   if (!j.ok) throw new Error(method + ': ' + (j.description || r.status));
   return j.result;
 }
@@ -59,9 +66,9 @@ async function tgCall(method, body) {
 let tgOffset = 0, polling = false;
 async function pollTelegram() {
   if (polling) return; polling = true;
-  while (config.botToken) {
+  while (config.relay) {
     try {
-      const ups = await tgCall('getUpdates', { offset: tgOffset, timeout: 50, allowed_updates: ['message'] });
+      const ups = await tgCall('getUpdates', { offset: tgOffset, timeout: 25, allowed_updates: ['message'] });
       for (const u of ups) { tgOffset = u.update_id + 1; await onTelegram(u.message).catch(e => log('tg msg', e.message)); }
     } catch (e) { log('tg poll', e.message); await new Promise(r => setTimeout(r, 5000)); }
   }
@@ -111,15 +118,11 @@ function instructions(role) {
 }
 async function askClaude(role, messages) {
   const k = kbCache[role] || (kbCache[role] = kbText(role));
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': config.claudeKey, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: MODEL, max_tokens: 2500,
-      system: [{ type: 'text', text: instructions(role) }, { type: 'text', text: k.text, cache_control: { type: 'ephemeral' } }],
-      messages })
-  });
-  if (!r.ok) throw new Error('Claude ' + r.status + ': ' + (await r.text()).slice(0, 300));
-  const d = await r.json();
+  const r = await relay({ relay: 'claude', payload: { model: MODEL, max_tokens: 2500,
+    system: [{ type: 'text', text: instructions(role) }, { type: 'text', text: k.text, cache_control: { type: 'ephemeral' } }],
+    messages } });
+  if (r.status !== 200) throw new Error('Claude ' + r.status + ': ' + String(r.body).slice(0, 300));
+  const d = JSON.parse(r.body);
   let text = (d.content || []).filter(c => c.type === 'text').map(c => c.text).join('').trim();
   const sources = [], seen = {};
   const m = text.match(/\n?\s*ИСТОЧНИКИ:\s*([^\n]*)\s*$/i);
@@ -152,28 +155,35 @@ function me(req) {
   return p ? Object.assign({ phone: s.phone, token: t }, p) : null;
 }
 const pub = u => ({ name: u.name, role: u.role, roleName: ROLES[u.role], studio: u.studio || '', sys: (studios[u.studio] || {}).sys || 'fitbase' });
+function setupOk(c) { let code = ''; try { code = fs.readFileSync(file('setup_code'), 'utf8').trim(); } catch (e) {} return !!code && String(c || '').trim() === code; }
 const canManage = (u, target) => u.role === 'admin' || (u.role === 'owner' && target.studio === u.studio && ['manager', 'trainer'].includes(target.role));
 
 const routes = {
   'GET /api/status': async () => ({ ready: ready(), bot: BOT_NAME }),
 
+  'POST /api/setup/key': async (req) => {
+    if (ready()) return [403, { error: 'Настройка уже выполнена.' }];
+    const b = await readBody(req, 2e3);
+    if (!setupOk(b.code)) return [403, { error: 'Неверный код настройки. Он показан в консоли сервера.' }];
+    return { key: relayKey() };
+  },
+
   'POST /api/setup': async (req) => {
     if (ready()) return [403, { error: 'Настройка уже выполнена.' }];
     const b = await readBody(req, 5e6);
-    let code = ''; try { code = fs.readFileSync(file('setup_code'), 'utf8').trim(); } catch (e) {}
-    if (!code || String(b.code || '').trim() !== code) return [403, { error: 'Неверный код настройки. Он показан в консоли сервера.' }];
+    if (!setupOk(b.code)) return [403, { error: 'Неверный код настройки. Он показан в консоли сервера.' }];
     const ph = norm(b.adminPhone);
-    if (!b.botToken || !/^\d+:[\w-]{30,}$/.test(String(b.botToken).trim())) return [400, { error: 'Токен бота похож на неправильный.' }];
-    if (!b.claudeKey || !/^sk-ant-/.test(String(b.claudeKey).trim())) return [400, { error: 'Ключ Claude должен начинаться с sk-ant-.' }];
     if (!ph || !b.adminName) return [400, { error: 'Нужны ваше имя и номер телефона.' }];
     if (!b.kb || !b.kb.owner || !b.kb.manager || !b.kb.trainer) return [400, { error: 'Файл материалов не подошёл.' }];
-    config = { botToken: String(b.botToken).trim(), claudeKey: String(b.claudeKey).trim() };
-    store('config.json', config, true);
-    try { await tgCall('getMe'); } catch (e) { config = {}; store('config.json', config, true); return [400, { error: 'Telegram не принял токен бота.' }]; }
+    try { await tgCall('getMe'); } catch (e) {
+      log('setup relay', e.message);
+      return [400, { error: /relay key/.test(e.message) ? 'Google-скрипт не узнал ключ связи. Проверьте свойство RELAY_KEY.' : 'Telegram не ответил. Проверьте свойство TG_TOKEN в Google-скрипте (' + e.message.slice(0, 80) + ').' }];
+    }
+    config = { relay: true }; store('config.json', config, true);
     kb = b.kb; store('kb.json', kb); for (const k in kbCache) delete kbCache[k];
     people[ph] = { name: String(b.adminName).trim().slice(0, 60), role: 'admin', studio: '', added: today() };
     store('people.json', people);
-    fs.unlinkSync(file('setup_code'));
+    try { fs.unlinkSync(file('setup_code')); } catch (e) {}
     pollTelegram();
     log('setup done');
     return { ok: true };
@@ -289,7 +299,7 @@ http.createServer(async (req, res) => {
   try {
     const h = routes[req.method + ' ' + url.pathname];
     if (h) {
-      if (!ready() && !['/api/status', '/api/setup'].includes(url.pathname)) return send(res, 503, { error: 'Сервер ещё не настроен.' });
+      if (!ready() && !['/api/status', '/api/setup', '/api/setup/key'].includes(url.pathname)) return send(res, 503, { error: 'Сервер ещё не настроен.' });
       const r = await h(req, me(req));
       return Array.isArray(r) ? send(res, r[0], r[1], r[2]) : send(res, 200, r);
     }
@@ -310,5 +320,5 @@ http.createServer(async (req, res) => {
 }).listen(PORT, '127.0.0.1', () => {
   log('Летай: порт', PORT, ready() ? 'готов' : 'ждёт настройки');
   if (!ready() && !fs.existsSync(file('setup_code'))) fs.writeFileSync(file('setup_code'), String(crypto.randomInt(100000, 1000000)), { mode: 0o600 });
-  if (config.botToken) pollTelegram();
+  if (config.relay) pollTelegram();
 });
