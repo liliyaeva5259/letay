@@ -15,7 +15,7 @@ const SESSION_DAYS = 90;
 const BOT_NAME = 'letay_vhod_bot';
 // Telegram и Claude из РФ недоступны: ходим через Google Apps Script «Летай · База знаний» (серверы Google за рубежом).
 const RELAY_URL = 'https://script.google.com/macros/s/AKfycbw9302XnAddZ7wyNWjHj0xZHMrhse581OmbPmhIfz4y6mpAoWIeYlwQA0VGVXp4JegGVg/exec';
-const ROLES = { admin: 'УК', owner: 'Владелец', manager: 'Менеджер', trainer: 'Тренер' };
+const ROLES = { admin: 'УК', owner: 'Владелец', manager: 'Менеджер', trainer: 'Тренер', client: 'Клиентка' };
 const KB_ROLE = { admin: 'owner', owner: 'owner', manager: 'manager', trainer: 'trainer' };
 
 fs.mkdirSync(DATA, { recursive: true });
@@ -32,7 +32,9 @@ function relayKey() { try { return fs.readFileSync(file('relay_key'), 'utf8').tr
 let people = load('people.json', {});          // phone10 -> { name, role, studio, added }
 let tg = load('telegram.json', {});            // phone10 -> chat_id
 let sessions = load('sessions.json', {});      // token -> { phone, exp }
-let studios = load('studios.json', {});        // name -> { sys: 'fitbase' | 'yclients' }
+let studios = load('studios.json', {});
+let clients = load('clients.json', {});        // phone10 -> { name, studio, id } — клиентки, найденные в базе Fitbase при входе
+let news = load('news.json', []);              // посты канала «Система Летай»: { id, d, t, ph, link }        // name -> { sys: 'fitbase' | 'yclients' }
 let kb = load('kb.json', null);                // { owner: [blocks], manager: [...], trainer: [...] }
 const codes = {};                              // phone -> { code, exp, tries, sent }
 const usage = {};                              // phone|date -> count
@@ -68,8 +70,8 @@ async function pollTelegram() {
   if (polling) return; polling = true;
   while (config.relay) {
     try {
-      const ups = await tgCall('getUpdates', { offset: tgOffset, timeout: 25, allowed_updates: ['message'] });
-      for (const u of ups) { tgOffset = u.update_id + 1; await onTelegram(u.message).catch(e => log('tg msg', e.message)); }
+      const ups = await tgCall('getUpdates', { offset: tgOffset, timeout: 25, allowed_updates: ['message', 'channel_post', 'edited_channel_post'] });
+      for (const u of ups) { tgOffset = u.update_id + 1; if (u.channel_post || u.edited_channel_post) { try { onChannelPost(u.channel_post || u.edited_channel_post); } catch (e) { log('news', e.message); } continue; } await onTelegram(u.message).catch(e => log('tg msg', e.message)); }
     } catch (e) { log('tg poll', e.message); await new Promise(r => setTimeout(r, 5000)); }
   }
   polling = false;
@@ -83,12 +85,32 @@ async function onTelegram(m) {
     if (m.contact.user_id !== m.from.id) return tgCall('sendMessage', { chat_id: m.chat.id, text: 'Пожалуйста, отправьте свой номер кнопкой ниже, а не чужой контакт.' });
     const ph = norm(m.contact.phone_number);
     tg[ph] = m.chat.id; store('telegram.json', tg);
-    const p = people[ph];
+    const p = people[ph] || clients[ph];
     return tgCall('sendMessage', { chat_id: m.chat.id, reply_markup: { remove_keyboard: true },
-      text: p ? `Готово, ${p.name}! Вернитесь в приложение и нажмите «Получить код».`
+      text: p ? `Готово! Вернитесь в приложение «Летай» и нажмите «Получить код».`
               : 'Номер сохранён, но его пока нет в команде «Летай». Попросите владельца студии или УК добавить вас, затем войдите в приложение.' });
   }
   return tgCall('sendMessage', ask);
+}
+
+async function clientLookup(ph) {
+  const r = await relay({ relay: 'client', phone: ph });
+  const c = JSON.parse(r.body);
+  if (!c.found) return null;
+  clients[ph] = { name: c.name, studio: c.studio, id: c.id, archived: !!c.archived, at: today() };
+  store('clients.json', clients, true);
+  return clients[ph];
+}
+function onChannelPost(p) {
+  if (!p || !p.chat) return;
+  const t = String(p.text || p.caption || '').trim();
+  if (!t) return;
+  const link = p.chat.username ? `https://t.me/${p.chat.username}/${p.message_id}` : '';
+  const item = { id: p.chat.id + ':' + p.message_id, d: p.date, t: t.slice(0, 4000), ph: !!(p.photo || p.video), link };
+  const i = news.findIndex(n => n.id === item.id);
+  if (i >= 0) news[i] = item; else news.unshift(item);
+  news = news.slice(0, 40); store('news.json', news);
+  log('news', item.id);
 }
 
 // ---------- Claude ----------
@@ -151,7 +173,7 @@ function me(req) {
   const t = (req.headers.cookie || '').split(/;\s*/).map(x => x.split('=')).find(x => x[0] === 'lt')?.[1];
   const s = t && sessions[t];
   if (!s || s.exp < Date.now()) return null;
-  const p = people[s.phone];
+  const p = people[s.phone] || (clients[s.phone] && { name: clients[s.phone].name, role: 'client', studio: clients[s.phone].studio });
   return p ? Object.assign({ phone: s.phone, token: t }, p) : null;
 }
 const pub = u => ({ name: u.name, role: u.role, roleName: ROLES[u.role], studio: u.studio || '', sys: (studios[u.studio] || {}).sys || 'fitbase' });
@@ -205,7 +227,10 @@ const routes = {
   'POST /api/login/start': async (req) => {
     const b = await readBody(req, 2e3), ph = norm(b.phone);
     if (!ph) return [400, { error: 'Введите номер целиком.' }];
-    if (!people[ph]) return [404, { error: 'Этого номера нет в команде «Летай». Попросите владельца студии или УК добавить вас.' }];
+    if (!people[ph] && !clients[ph]) {
+      let c = null; try { c = await clientLookup(ph); } catch (e) { log('client lookup', e.message); }
+      if (!c) return [404, { error: 'Этого номера нет ни в команде, ни в базе клиенток «Летай». Проверьте номер или спросите на ресепшене студии.' }];
+    }
     if (!tg[ph]) return { needBot: true, bot: BOT_NAME };
     const c = codes[ph];
     if (c && Date.now() - c.sent < 60e3) return { sent: true };
@@ -237,6 +262,7 @@ const routes = {
 
   'GET /api/kb': async (req, u) => {
     if (!u) return [401, { error: 'login' }];
+    if (u.role === 'client') return [403, { error: 'Нет доступа.' }];
     const q = new URL(req.url, 'http://x').searchParams.get('role');
     const role = u.role === 'admin' && KB_ROLE[q] ? KB_ROLE[q] : KB_ROLE[u.role];
     return { role, blocks: kb[role] || [] };
@@ -244,6 +270,7 @@ const routes = {
 
   'POST /api/ask': async (req, u) => {
     if (!u) return [401, { error: 'login' }];
+    if (u.role === 'client') return [403, { error: 'Нет доступа.' }];
     const b = await readBody(req, 60e3);
     const role = u.role === 'admin' && KB_ROLE[b.role] ? KB_ROLE[b.role] : KB_ROLE[u.role];
     const key = u.phone + '|' + today();
@@ -259,6 +286,7 @@ const routes = {
 
   'GET /api/studio': async (req, u) => {
     if (!u) return [401, { error: 'login' }];
+    if (u.role === 'client') return [403, { error: 'Нет доступа.' }];
     const d = await dash();
     const clubs = d.clubs || [];
     if (!clubs.length) return { club: null };
@@ -270,6 +298,11 @@ const routes = {
       list: u.role === 'admin' ? clubs.map(c => c.name) : undefined,
       net: { n: clubs.length, conv: sum('cVis') ? sum('cBuy') / sum('cVis') : null, reg: sum('leads') ? sum('cReg') / sum('leads') : null,
         place: club ? byPct.findIndex(c => c.name === club.name) + 1 : null, ranked: byPct.length } };
+  },
+
+  'GET /api/news': async (req, u) => {
+    if (!u) return [401, { error: 'login' }];
+    return { list: news.slice(0, 20) };
   },
 
   'GET /api/team': async (req, u) => {
@@ -322,7 +355,7 @@ const routes = {
   }
 };
 
-const STATIC = { '/': 'index.html', '/app': 'app.html', '/setup': 'setup.html', '/manifest.webmanifest': 'manifest.webmanifest', '/icon.svg': 'icon.svg' };
+const STATIC = { '/': 'index.html', '/app': 'app.html', '/client': 'client.html', '/setup': 'setup.html', '/manifest.webmanifest': 'manifest.webmanifest', '/icon.svg': 'icon.svg' };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 
 http.createServer(async (req, res) => {
@@ -337,7 +370,8 @@ http.createServer(async (req, res) => {
     const f = STATIC[url.pathname];
     if (req.method === 'GET' && f) {
       if (f === 'setup.html' && ready()) { res.writeHead(302, { location: '/' }); return res.end(); }
-      if ((f === 'index.html' || f === 'app.html') && !ready()) { res.writeHead(302, { location: '/setup' }); return res.end(); }
+      if ((f === 'index.html' || f === 'app.html' || f === 'client.html') && !ready()) { res.writeHead(302, { location: '/setup' }); return res.end(); }
+      if (f === 'app.html') { const u0 = me(req); if (u0 && u0.role === 'client') { res.writeHead(302, { location: '/client' }); return res.end(); } }
       const p = path.join(ROOT, 'public', f);
       res.writeHead(200, { 'content-type': TYPES[path.extname(f)], 'cache-control': f.endsWith('.html') ? 'no-cache' : 'max-age=86400',
         'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
