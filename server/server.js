@@ -155,6 +155,19 @@ function me(req) {
   return p ? Object.assign({ phone: s.phone, token: t }, p) : null;
 }
 const pub = u => ({ name: u.name, role: u.role, roleName: ROLES[u.role], studio: u.studio || '', sys: (studios[u.studio] || {}).sys || 'fitbase' });
+let dashCache = { t: 0, d: null };
+async function dash() {
+  if (dashCache.d && Date.now() - dashCache.t < 10 * 60e3) return dashCache.d;
+  const r = await relay({ relay: 'dash' });
+  const d = JSON.parse(r.body);
+  dashCache = { t: Date.now(), d };
+  return d;
+}
+const ckey = n => String(n || '').toLowerCase().replace(/ё/g, 'е').split(/[,(]/)[0].trim();
+function findClub(clubs, name) {
+  const k = ckey(name); if (!k) return null;
+  return clubs.find(c => ckey(c.name) === k) || clubs.find(c => { const e = ckey(c.name); return e.startsWith(k) || k.startsWith(e) || k.split(' ')[0] === e.split(' ')[0]; }) || null;
+}
 function setupOk(c) { let code = ''; try { code = fs.readFileSync(file('setup_code'), 'utf8').trim(); } catch (e) {} return !!code && String(c || '').trim() === code; }
 const canManage = (u, target) => u.role === 'admin' || (u.role === 'owner' && target.studio === u.studio && ['manager', 'trainer'].includes(target.role));
 
@@ -244,11 +257,29 @@ const routes = {
     return r;
   },
 
+  'GET /api/studio': async (req, u) => {
+    if (!u) return [401, { error: 'login' }];
+    const d = await dash();
+    const clubs = d.clubs || [];
+    if (!clubs.length) return { club: null };
+    const want = u.role === 'admin' ? (new URL(req.url, 'http://x').searchParams.get('name') || clubs[0].name) : u.studio;
+    const club = findClub(clubs, want);
+    const sum = k => clubs.reduce((a, c) => a + (Number(c[k]) || 0), 0);
+    const byPct = clubs.filter(c => c.plan).slice().sort((a, b) => (b.fcPct || 0) - (a.fcPct || 0));
+    return { month: d.month, dayN: d.dayN, dim: d.dim, updated: d.updated, club,
+      list: u.role === 'admin' ? clubs.map(c => c.name) : undefined,
+      net: { n: clubs.length, conv: sum('cVis') ? sum('cBuy') / sum('cVis') : null, reg: sum('leads') ? sum('cReg') / sum('leads') : null,
+        place: club ? byPct.findIndex(c => c.name === club.name) + 1 : null, ranked: byPct.length } };
+  },
+
   'GET /api/team': async (req, u) => {
     if (!u || !['admin', 'owner'].includes(u.role)) return [403, { error: 'Нет доступа.' }];
     const list = Object.entries(people).filter(([, p]) => u.role === 'admin' || p.studio === u.studio)
       .map(([ph, p]) => ({ phone: ph, name: p.name, role: p.role, roleName: ROLES[p.role], studio: p.studio || '', tg: !!tg[ph], me: ph === u.phone }));
-    return { list, studios: Object.entries(studios).map(([n, s]) => ({ name: n, sys: s.sys })) };
+    let dn = []; try { dn = ((await dash()).clubs || []).map(c => c.name); } catch (e) {}
+    const st = Object.entries(studios).map(([n, s]) => ({ name: n, sys: s.sys }));
+    dn.forEach(n => { if (!st.some(x => x.name === n)) st.push({ name: n, sys: 'fitbase' }); });
+    return { list, studios: st };
   },
 
   'POST /api/team': async (req, u) => {
