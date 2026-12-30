@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const ROOT = __dirname;
 const DATA = path.join(ROOT, 'data');
 const PORT = 3000;
+const PARTNER_HOST = 'partner.letay-fitness.ru', CLIENT_HOST = 'client.letay-fitness.ru';
 const MODEL = 'claude-sonnet-5-5';
 const DAILY_LIMIT = 60;            // вопросов в день на человека
 const SESSION_DAYS = 90;
@@ -371,6 +372,9 @@ http.createServer(async (req, res) => {
     if (req.method === 'GET' && f) {
       if (f === 'setup.html' && ready()) { res.writeHead(302, { location: '/' }); return res.end(); }
       if ((f === 'index.html' || f === 'app.html' || f === 'client.html') && !ready()) { res.writeHead(302, { location: '/setup' }); return res.end(); }
+      const host = String(req.headers.host || '').split(':')[0];
+      if (f === 'app.html' && host === CLIENT_HOST) { res.writeHead(302, { location: 'https://' + PARTNER_HOST + '/' }); return res.end(); }
+      if (f === 'client.html' && host === PARTNER_HOST) { res.writeHead(302, { location: 'https://' + CLIENT_HOST + '/' }); return res.end(); }
       if (f === 'app.html') { const u0 = me(req); if (u0 && u0.role === 'client') { res.writeHead(302, { location: '/client' }); return res.end(); } }
       const p = path.join(ROOT, 'public', f);
       res.writeHead(200, { 'content-type': TYPES[path.extname(f)], 'cache-control': f.endsWith('.html') ? 'no-cache' : 'max-age=86400',
