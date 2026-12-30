@@ -201,6 +201,7 @@ function findClub(clubs, name) {
 }
 function setupOk(c) { let code = ''; try { code = fs.readFileSync(file('setup_code'), 'utf8').trim(); } catch (e) {} return !!code && String(c || '').trim() === code; }
 const own = u => String(u.studio || '').split(' | ').map(x => x.trim()).filter(Boolean); // у владельца может быть несколько студий через « | »
+Object.keys(studios).filter(k => k.includes(' | ')).forEach(k => { delete studios[k]; store('studios.json', studios); });
 const canManage = (u, target) => u.role === 'admin' || (u.role === 'owner' && own(u).includes(target.studio) && ['manager', 'trainer'].includes(target.role));
 
 const routes = {
@@ -353,7 +354,7 @@ const routes = {
     if (!canManage(u, t)) return [403, { error: 'Владелец может добавлять только менеджеров и тренеров своей студии.' }];
     if (people[ph] && !canManage(u, people[ph])) return [403, { error: 'Этот номер уже есть в другой студии.' }];
     people[ph] = Object.assign(t, { added: today() }); store('people.json', people);
-    if (t.studio && !studios[t.studio]) { studios[t.studio] = { sys: b.sys === 'yclients' ? 'yclients' : 'fitbase' }; store('studios.json', studios); }
+    own(t).forEach(n => { if (!studios[n]) { studios[n] = { sys: b.sys === 'yclients' ? 'yclients' : 'fitbase' }; store('studios.json', studios); } });
     return { ok: true };
   },
 
