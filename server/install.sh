@@ -40,7 +40,7 @@ EOF
 IP=$(curl -fsS4 https://api.ipify.org || hostname -I | awk '{print $1}')
 HOST="${HOST:-$(echo "$IP" | tr . -).sslip.io}"
 cat > /etc/caddy/Caddyfile <<EOF
-$HOST, partner.letay-fitness.ru, client.letay-fitness.ru {
+$HOST {
   encode gzip
   header Strict-Transport-Security "max-age=31536000"
   reverse_proxy 127.0.0.1:3000

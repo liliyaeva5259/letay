@@ -174,7 +174,7 @@ function me(req) {
   const t = (req.headers.cookie || '').split(/;\s*/).map(x => x.split('=')).find(x => x[0] === 'lt')?.[1];
   const s = t && sessions[t];
   if (!s || s.exp < Date.now()) return null;
-  const p = people[s.phone] || (clients[s.phone] && { name: clients[s.phone].name, role: 'client', studio: clients[s.phone].studio });
+  const p = people[s.phone] || (clients[s.phone] && { name: clients[s.phone].name, role: 'client', studio: clients[s.phone].studio, cid: String(clients[s.phone].id || '') });
   return p ? Object.assign({ phone: s.phone, token: t }, p) : null;
 }
 const pub = u => ({ name: u.name, role: u.role, roleName: ROLES[u.role], studio: u.studio || '', sys: (studios[u.studio] || {}).sys || 'fitbase' });
@@ -184,6 +184,14 @@ async function dash() {
   const r = await relay({ relay: 'dash' });
   const d = JSON.parse(r.body);
   dashCache = { t: Date.now(), d };
+  return d;
+}
+let clCache = { t: 0, d: null };
+async function clData() {
+  if (clCache.d && Date.now() - clCache.t < 10 * 60e3) return clCache.d;
+  const r = await relay({ relay: 'cl' });
+  const d = JSON.parse(r.body);
+  if (d && d.clubs) clCache = { t: Date.now(), d };
   return d;
 }
 const ckey = n => String(n || '').toLowerCase().replace(/ё/g, 'е').split(/[,(]/)[0].trim();
@@ -299,6 +307,24 @@ const routes = {
       list: u.role === 'admin' ? clubs.map(c => c.name) : undefined,
       net: { n: clubs.length, conv: sum('cVis') ? sum('cBuy') / sum('cVis') : null, reg: sum('leads') ? sum('cReg') / sum('leads') : null,
         place: club ? byPct.findIndex(c => c.name === club.name) + 1 : null, ranked: byPct.length } };
+  },
+
+  'GET /api/my': async (req, u) => {
+    if (!u) return [401, { error: 'login' }];
+    if (u.role !== 'client') return [403, { error: 'Только для клиенток.' }];
+    let d; try { d = await clData(); } catch (e) { log('cl', e.message); return { studio: u.studio, ok: false }; }
+    const club = findClub((d && d.clubs) || [], u.studio);
+    const cl = (club && club.cl) || {};
+    const mine = x => u.cid && String(x.cid) === u.cid;
+    const end = (cl.ends || []).filter(mine).sort((a, b) => String(b.end).localeCompare(String(a.end)))[0] || null;
+    const debt = (cl.debts || []).filter(mine).reduce((a, x) => a + (+x.debt || 0), 0);
+    const today0 = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
+    const sched = (cl.sched || []).filter(x => !x.cancel && String(x.d) >= today0)
+      .map(x => ({ d: x.d, tm: x.tm, te: x.te, name: x.name, coach: x.coach, free: x.max ? Math.max(0, x.max - (x.reg || 0)) : null }))
+      .sort((a, b) => (a.d + a.tm).localeCompare(b.d + b.tm));
+    return { ok: !!club, studio: club ? club.name : u.studio, upd: cl.upd || '',
+      sub: end ? { name: end.name, end: end.end, left: end.left == null ? null : end.left, past: !!end.past, why: end.why || '' } : null,
+      debt, sched };
   },
 
   'GET /api/news': async (req, u) => {
