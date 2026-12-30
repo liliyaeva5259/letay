@@ -177,7 +177,7 @@ function me(req) {
   const p = people[s.phone] || (clients[s.phone] && { name: clients[s.phone].name, role: 'client', studio: clients[s.phone].studio, cid: String(clients[s.phone].id || '') });
   return p ? Object.assign({ phone: s.phone, token: t }, p) : null;
 }
-const pub = u => ({ name: u.name, role: u.role, roleName: ROLES[u.role], studio: u.studio || '', sys: (studios[u.studio] || {}).sys || 'fitbase' });
+const pub = u => ({ name: u.name, role: u.role, roleName: ROLES[u.role], studio: u.studio || '', sys: (studios[own(u)[0]] || studios[u.studio] || {}).sys || 'fitbase' });
 let dashCache = { t: 0, d: null };
 async function dash() {
   if (dashCache.d && Date.now() - dashCache.t < 10 * 60e3) return dashCache.d;
@@ -200,7 +200,8 @@ function findClub(clubs, name) {
   return clubs.find(c => ckey(c.name) === k) || clubs.find(c => { const e = ckey(c.name); return e.startsWith(k) || k.startsWith(e) || k.split(' ')[0] === e.split(' ')[0]; }) || null;
 }
 function setupOk(c) { let code = ''; try { code = fs.readFileSync(file('setup_code'), 'utf8').trim(); } catch (e) {} return !!code && String(c || '').trim() === code; }
-const canManage = (u, target) => u.role === 'admin' || (u.role === 'owner' && target.studio === u.studio && ['manager', 'trainer'].includes(target.role));
+const own = u => String(u.studio || '').split(' | ').map(x => x.trim()).filter(Boolean); // у владельца может быть несколько студий через « | »
+const canManage = (u, target) => u.role === 'admin' || (u.role === 'owner' && own(u).includes(target.studio) && ['manager', 'trainer'].includes(target.role));
 
 const routes = {
   'GET /api/status': async () => ({ ready: ready(), bot: BOT_NAME }),
@@ -299,12 +300,13 @@ const routes = {
     const d = await dash();
     const clubs = d.clubs || [];
     if (!clubs.length) return { club: null };
-    const want = u.role === 'admin' ? (new URL(req.url, 'http://x').searchParams.get('name') || clubs[0].name) : u.studio;
+    const q = new URL(req.url, 'http://x').searchParams.get('name'), mine = own(u);
+    const want = u.role === 'admin' ? (q || clubs[0].name) : (q && mine.some(n => (findClub(clubs, n) || {}).name === q) ? q : mine[0]);
     const club = findClub(clubs, want);
     const sum = k => clubs.reduce((a, c) => a + (Number(c[k]) || 0), 0);
     const byPct = clubs.filter(c => c.plan).slice().sort((a, b) => (b.fcPct || 0) - (a.fcPct || 0));
     return { month: d.month, dayN: d.dayN, dim: d.dim, updated: d.updated, club,
-      list: u.role === 'admin' ? clubs.map(c => c.name) : undefined,
+      list: u.role === 'admin' ? clubs.map(c => c.name) : mine.length > 1 ? mine.map(n => (findClub(clubs, n) || { name: n }).name) : undefined,
       net: { n: clubs.length, conv: sum('cVis') ? sum('cBuy') / sum('cVis') : null, reg: sum('leads') ? sum('cReg') / sum('leads') : null,
         place: club ? byPct.findIndex(c => c.name === club.name) + 1 : null, ranked: byPct.length } };
   },
@@ -334,7 +336,7 @@ const routes = {
 
   'GET /api/team': async (req, u) => {
     if (!u || !['admin', 'owner'].includes(u.role)) return [403, { error: 'Нет доступа.' }];
-    const list = Object.entries(people).filter(([, p]) => u.role === 'admin' || p.studio === u.studio)
+    const list = Object.entries(people).filter(([, p]) => u.role === 'admin' || own(u).includes(p.studio) || p.studio === u.studio)
       .map(([ph, p]) => ({ phone: ph, name: p.name, role: p.role, roleName: ROLES[p.role], studio: p.studio || '', tg: !!tg[ph], me: ph === u.phone }));
     let dn = []; try { dn = ((await dash()).clubs || []).map(c => c.name); } catch (e) {}
     const st = Object.entries(studios).map(([n, s]) => ({ name: n, sys: s.sys }));
@@ -345,7 +347,7 @@ const routes = {
   'POST /api/team': async (req, u) => {
     if (!u || !['admin', 'owner'].includes(u.role)) return [403, { error: 'Нет доступа.' }];
     const b = await readBody(req, 4e3), ph = norm(b.phone);
-    const t = { name: String(b.name || '').trim().slice(0, 60), role: b.role, studio: u.role === 'owner' ? u.studio : String(b.studio || '').trim().slice(0, 80) };
+    const t = { name: String(b.name || '').trim().slice(0, 60), role: b.role, studio: u.role === 'owner' ? (own(u).includes(String(b.studio || '').trim()) ? String(b.studio).trim() : own(u)[0]) : String(b.studio || '').trim().slice(0, 160) };
     if (!ph || !t.name || !ROLES[t.role]) return [400, { error: 'Нужны имя, номер и роль.' }];
     if (t.role !== 'admin' && !t.studio) return [400, { error: 'Укажите студию.' }];
     if (!canManage(u, t)) return [403, { error: 'Владелец может добавлять только менеджеров и тренеров своей студии.' }];
